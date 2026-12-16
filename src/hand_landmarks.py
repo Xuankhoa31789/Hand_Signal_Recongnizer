@@ -2,7 +2,7 @@
 Function 1 — Hand detection & landmark extraction.
 
 Wraps MediaPipe Hands. Given a camera frame it:
-  - detects one hand,
+  - detects one hand (extract) or up to two hands (extract_all),
   - returns the 21 landmarks as a normalised 63-dim feature vector
     (translation- and scale-invariant, so the classifier generalises
      across hand position/size),
@@ -39,6 +39,17 @@ def normalise(landmarks: np.ndarray) -> np.ndarray:
     return centred.flatten().astype(np.float32)
 
 
+def mirror(features: np.ndarray) -> np.ndarray:
+    """Left/right mirror image of a normalised (63,) feature vector.
+
+    The vector is already centred on the wrist, so negating every x
+    coordinate turns a left hand into the equivalent right hand (and back).
+    """
+    m = features.reshape(NUM_LANDMARKS, 3).copy()
+    m[:, 0] *= -1
+    return m.flatten()
+
+
 class HandLandmarker:
     """Thin reusable wrapper around MediaPipe Hands."""
 
@@ -68,6 +79,33 @@ class HandLandmarker:
         pts = np.array([[lm.x, lm.y, lm.z] for lm in hand.landmark])  # (21,3)
         return normalise(pts), hand
 
+    def extract_all(self, frame_bgr):
+        """Process one BGR frame and return every detected hand.
+
+        Returns a list (empty if no hand) of (features, raw_landmarks, side):
+          features       : (63,) np.float32 vector
+          raw_landmarks  : the MediaPipe landmark object (for drawing)
+          side           : "Left" or "Right". MediaPipe assumes a mirrored
+                           (selfie) image, which is what every script here
+                           feeds it after cv2.flip, so this is the user's
+                           real hand.
+        Create the landmarker with max_num_hands=2 to get both hands.
+        """
+        frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        frame_rgb.flags.writeable = False
+        results = self.hands.process(frame_rgb)
+
+        if not results.multi_hand_landmarks:
+            return []
+
+        hands = []
+        for hand, handed in zip(results.multi_hand_landmarks,
+                                results.multi_handedness):
+            pts = np.array([[lm.x, lm.y, lm.z] for lm in hand.landmark])
+            hands.append((normalise(pts), hand,
+                          handed.classification[0].label))
+        return hands
+
     def draw(self, frame_bgr, raw_landmarks):
         """Draw the hand skeleton on the frame (in place)."""
         if raw_landmarks is not None:
@@ -79,6 +117,19 @@ class HandLandmarker:
                 mp_styles.get_default_hand_connections_style(),
             )
 
+    @staticmethod
+    def draw_label(frame_bgr, raw_landmarks, text, colour=(0, 255, 255),
+                   min_y=60):
+        """Write text just above a hand's bounding box (in place).
+
+        min_y keeps the label below any status bar drawn at the top.
+        """
+        h, w = frame_bgr.shape[:2]
+        x = min(lm.x for lm in raw_landmarks.landmark) * w
+        y = min(lm.y for lm in raw_landmarks.landmark) * h - 10
+        cv2.putText(frame_bgr, text, (int(max(x, 0)), int(max(y, min_y))),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, colour, 2)
+
     def close(self):
         self.hands.close()
 
@@ -86,16 +137,20 @@ class HandLandmarker:
 def _demo():
     """Live preview of the landmark detector (Function 1 on its own)."""
     cap = cv2.VideoCapture(0)
-    detector = HandLandmarker()
-    print("[hand_landmarks] Press 'q' to quit.")
+    detector = HandLandmarker(max_num_hands=2)
+    print("[hand_landmarks] Detecting up to 2 hands. Press 'q' to quit.")
     while cap.isOpened():
         ok, frame = cap.read()
         if not ok:
             break
         frame = cv2.flip(frame, 1)           # mirror for a natural view
-        features, raw = detector.extract(frame)
-        detector.draw(frame, raw)
-        status = "HAND DETECTED" if features is not None else "no hand"
+        hands = detector.extract_all(frame)
+        for _, raw, side in hands:
+            detector.draw(frame, raw)
+            detector.draw_label(frame, raw, side)
+        sides = sorted(side for _, _, side in hands)
+        status = (f"{len(hands)} HAND(S): {' + '.join(sides)}"
+                  if hands else "no hand")
         cv2.putText(frame, status, (10, 30),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
         cv2.imshow("Function 1 - Hand landmarks", frame)
