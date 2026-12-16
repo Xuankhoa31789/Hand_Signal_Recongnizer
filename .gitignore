@@ -8,13 +8,15 @@ env/
 # Data & models (keep the folders, ignore the big files)
 data/*.csv
 models/*.pkl
-# ...except the team's shared dataset and trained model, so the demo runs
+# ...except the shared dataset and trained model, so the demo runs
 # straight after cloning
 !data/gestures.csv
 !models/gesture_model.pkl
 
-# Course brief (not redistributed)
-docs/Assessment_26_27_AIProject.pdf
+# Course notes live in a separate private repo (docs/ is its own git repo);
+# CLAUDE.md is local tooling config
+docs/
+CLAUDE.md
 
 # IDE / OS
 .vscode/
