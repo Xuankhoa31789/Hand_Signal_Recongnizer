@@ -11,6 +11,8 @@ Wraps MediaPipe Hands. Given a camera frame it:
 Run this file directly to see the live landmark overlay (no model needed):
     python src/hand_landmarks.py
 """
+import time
+
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -48,6 +50,43 @@ def mirror(features: np.ndarray) -> np.ndarray:
     m = features.reshape(NUM_LANDMARKS, 3).copy()
     m[:, 0] *= -1
     return m.flatten()
+
+
+class FPSMeter:
+    """Frames-per-second of the whole loop (camera + detection + model).
+
+    tick() once per frame; .fps is a smoothed live value for the overlay,
+    summary() gives the average over the run (the number to report).
+    """
+
+    def __init__(self, smoothing=0.9):
+        self.smoothing = smoothing
+        self.fps = 0.0
+        self.frames = 0
+        self.start = self.last = None
+
+    def tick(self):
+        now = time.perf_counter()
+        if self.last is not None:
+            inst = 1.0 / max(now - self.last, 1e-6)
+            self.fps = inst if self.frames == 1 else (
+                self.smoothing * self.fps + (1 - self.smoothing) * inst)
+        else:
+            self.start = now
+        self.last = now
+        self.frames += 1
+
+    def draw(self, frame_bgr):
+        h = frame_bgr.shape[0]
+        cv2.putText(frame_bgr, f"FPS: {self.fps:.1f}", (10, h - 15),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+
+    def summary(self):
+        if self.frames < 2:
+            return "not enough frames to measure FPS"
+        avg = (self.frames - 1) / (self.last - self.start)
+        return (f"average FPS = {avg:.1f} over {self.frames} frames "
+                f"({self.last - self.start:.1f} s)")
 
 
 class HandLandmarker:

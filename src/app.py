@@ -28,7 +28,7 @@ from collections import deque, Counter
 
 import cv2
 
-from hand_landmarks import HandLandmarker
+from hand_landmarks import FPSMeter, HandLandmarker
 from recognize import classify_hand
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "models",
@@ -105,11 +105,13 @@ def main():
 
     print(f"[app] gestures->actions: {ACTIONS}, up to {args.hands} hand(s). "
           "Press 'q' to quit.")
+    fps = FPSMeter()
 
     while cap.isOpened():
         ok, frame = cap.read()
         if not ok:
             break
+        fps.tick()
         frame = cv2.flip(frame, 1)
 
         current = {"Left": None, "Right": None}
@@ -131,6 +133,7 @@ def main():
             cv2.putText(frame, f"{side}: {tracks[side].banner}",
                         (10, 30 + 35 * row),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+        fps.draw(frame)
         cv2.imshow("Function 5 - Gesture control", frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
@@ -138,6 +141,7 @@ def main():
     cap.release()
     detector.close()
     cv2.destroyAllWindows()
+    print(f"[app] {fps.summary()}")
 
 
 if __name__ == "__main__":
