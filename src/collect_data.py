@@ -10,6 +10,11 @@ Usage:
     python src/collect_data.py --label peace  --samples 200
     python src/collect_data.py --label thumbs_up --samples 200
 
+Both hands are detected and drawn (labelled Left / Right). By default every
+visible hand is saved, one row per hand, so showing both hands records two
+samples per frame. Use --hand to save only one of them:
+    python src/collect_data.py --label fist --samples 200 --hand Right
+
 Controls while the window is open:
     SPACE  start / pause recording
     q      quit
@@ -47,18 +52,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True, help="gesture name, e.g. fist")
     ap.add_argument("--samples", type=int, default=200,
-                    help="how many frames to record for this label")
+                    help="how many samples (one hand = one sample) to record")
+    ap.add_argument("--hand", choices=["both", "Left", "Right"],
+                    default="both",
+                    help="which hand(s) to save; both are always shown")
     args = ap.parse_args()
 
     ensure_csv()
-    detector = HandLandmarker()
+    detector = HandLandmarker(max_num_hands=2)
     cap = cv2.VideoCapture(0)
     recording = False
     saved = 0
     already = count_label(args.label)
 
     print(f"[collect] label='{args.label}', target={args.samples} "
-          f"(already have {already}). SPACE=start/pause, q=quit.")
+          f"(already have {already}), saving hand: {args.hand}. "
+          "SPACE=start/pause, q=quit.")
 
     with open(CSV_PATH, "a", newline="") as f:
         writer = csv.writer(f)
@@ -67,12 +76,18 @@ def main():
             if not ok:
                 break
             frame = cv2.flip(frame, 1)
-            features, raw = detector.extract(frame)
-            detector.draw(frame, raw)
 
-            if recording and features is not None:
-                writer.writerow(list(features) + [args.label])
-                saved += 1
+            for features, raw, side in detector.extract_all(frame):
+                detector.draw(frame, raw)
+                wanted = args.hand in ("both", side)
+                if recording and wanted and saved < args.samples:
+                    writer.writerow(list(features) + [args.label])
+                    saved += 1
+                tag = "REC" if recording and wanted else (
+                    "ready" if wanted else "skip")
+                detector.draw_label(frame, raw, f"{side} [{tag}]",
+                                    colour=(0, 0, 255) if tag == "REC"
+                                    else (0, 255, 255), min_y=95)
 
             colour = (0, 0, 255) if recording else (200, 200, 200)
             cv2.putText(frame, f"{args.label}: {saved}/{args.samples}",
