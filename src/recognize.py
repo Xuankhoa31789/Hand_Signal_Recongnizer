@@ -30,7 +30,7 @@ import pickle
 import cv2
 import numpy as np
 
-from hand_landmarks import HandLandmarker, mirror
+from hand_landmarks import FPSMeter, HandLandmarker, mirror
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "models",
                           "gesture_model.pkl")
@@ -88,11 +88,13 @@ def main():
     cap = cv2.VideoCapture(0)
     print(f"[recognize] classes: {labels}, up to {args.hands} hand(s). "
           "Press 'q' to quit.")
+    fps = FPSMeter()
 
     while cap.isOpened():
         ok, frame = cap.read()
         if not ok:
             break
+        fps.tick()
         frame = cv2.flip(frame, 1)
 
         results = []                               # (side, label, conf)
@@ -111,6 +113,7 @@ def main():
         cv2.rectangle(frame, (0, 0), (frame.shape[1], 50), (0, 0, 0), -1)
         cv2.putText(frame, summary or "-", (10, 35),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+        fps.draw(frame)
         cv2.imshow("Function 4 - Real-time recognition", frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
@@ -118,6 +121,7 @@ def main():
     cap.release()
     detector.close()
     cv2.destroyAllWindows()
+    print(f"[recognize] {fps.summary()}")
 
 
 if __name__ == "__main__":
