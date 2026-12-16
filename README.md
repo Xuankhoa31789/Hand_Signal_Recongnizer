@@ -40,7 +40,7 @@ pip install -r requirements.txt
 
 ## Quick demo (trained model included)
 
-A trained model (`models/gesture_model.pkl`) and the team's dataset
+A trained model (`models/gesture_model.pkl`) and the dataset
 (`data/gestures.csv`: fist, palm, peace, thumbs_up, thumbs_down) are in the
 repo, so the
 demo runs straight after setup:
@@ -91,7 +91,6 @@ On macOS/Linux (venv activated) use `python` instead of
 ## Notes
 
 - The included dataset and model let the demo run without recording data.
-  Teammates can add their own samples with `collect_data.py` (this makes the
-  dataset more diverse) and re-run `train.py`.
-- Project documents, the report outline and the slides outline live in
-  `docs/`. See `CLAUDE.md` for how to continue this project with Claude Code.
+  The dataset was recorded by one person (both hands, one session); adding
+  samples from other people with `collect_data.py` and re-running `train.py`
+  makes the model more robust to different hands.
