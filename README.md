@@ -13,7 +13,7 @@ IT159 Artificial Intelligence — Project (Topic 3: Hand gesture recognition mod
 |---|------|--------------|
 | 1 | `src/hand_landmarks.py` | Detect a hand, extract + normalise 21 landmarks (63 features) |
 | 2 | `src/collect_data.py`   | Record samples per gesture into `data/gestures.csv` |
-| 3 | `src/train.py`          | Train the MLP classifier, report accuracy, save the model |
+| 3 | `src/train.py`          | Train the MLP classifier, report accuracy + confusion matrix figure, save the model |
 | 4 | `src/recognize.py`      | Real-time recognition with live confidence overlay |
 | 5 | `src/app.py`            | Stabilised gesture -> action (the "intelligent system" demo) |
 
@@ -68,7 +68,8 @@ On macOS/Linux (venv activated) use `python` instead of
 .venv\Scripts\python.exe src/collect_data.py --label thumbs_up --samples 200
 .venv\Scripts\python.exe src/collect_data.py --label thumbs_down --samples 200
 
-# 3. Train (prints accuracy + confusion matrix, saves the model)
+# 3. Train (prints accuracy + confusion matrix, saves the model and
+#    the figure results/confusion_matrix.png)
 .venv\Scripts\python.exe src/train.py
 
 # 4. Real-time recognition (up to two hands)
